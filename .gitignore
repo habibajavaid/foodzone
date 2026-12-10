@@ -1,0 +1,15 @@
+# Ignore Node.js modules
+node_modules/
+
+# Ignore the local config file (contains your database password)
+config.js
+
+# Ignore uploaded images (but keep the folders)
+uploads/posts/*
+uploads/proofs/*
+!uploads/posts/.gitkeep
+!uploads/proofs/.gitkeep
+
+# Ignore system files
+.DS_Store
+Thumbs.db
