@@ -1,15 +1,37 @@
+
 # Ignore Node.js modules
 node_modules/
 
-# Ignore the local config file (contains your database password)
+# Ignore sensitive config file
 config.js
-
-# Ignore uploaded images (but keep the folders)
-uploads/posts/*
-uploads/proofs/*
-!uploads/posts/.gitkeep
-!uploads/proofs/.gitkeep
 
 # Ignore system files
 .DS_Store
 Thumbs.db
+
+# Ignore logs
+*.log
+
+# Ignore uploaded files, but keep folder structure
+uploads/posts/*
+!uploads/posts/.gitkeep
+uploads/proofs/*
+!uploads/proofs/.gitkeep
+
+# Ignore web folder files, but keep structure
+web/assets/*
+!web/assets/.gitkeep
+web/views/*
+!web/views/.gitkeep
+
+# Ignore server folder files, but keep structure
+server/controllers/*
+!server/controllers/.gitkeep
+server/models/*
+!server/models/.gitkeep
+
+# Ignore database folder files, but keep structure
+database/migrations/*
+!database/migrations/.gitkeep
+database/seeds/*
+!database/seeds/.gitkeep
