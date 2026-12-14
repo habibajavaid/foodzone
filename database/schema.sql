@@ -135,3 +135,49 @@ CREATE TABLE reservations (
   CONSTRAINT chk_reservations_points CHECK (points_awarded IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+CREATE TABLE abuse_flags (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind ENUM('post', 'receiver') NOT NULL,
+  post_id INT UNSIGNED NULL,
+  receiver_id INT UNSIGNED NULL,
+  flagged_by INT UNSIGNED NULL,
+  reason VARCHAR(500) NOT NULL,
+  status ENUM('open', 'dismissed', 'actioned') NOT NULL DEFAULT 'open',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_flags_status (status, created_at),
+  KEY idx_flags_receiver (receiver_id, status),
+  KEY idx_flags_post (post_id, status),
+  CONSTRAINT fk_flags_post FOREIGN KEY (post_id) REFERENCES posts (id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_flags_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_flags_flagged_by FOREIGN KEY (flagged_by) REFERENCES users (id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT chk_flags_target CHECK (
+    (kind = 'post' AND post_id IS NOT NULL)
+    OR
+    (kind = 'receiver' AND receiver_id IS NOT NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Database-level 3-hour freshness guard (API checks as well).
+DROP TRIGGER IF EXISTS trg_posts_freshness_before_insert;
+
+DELIMITER //
+CREATE TRIGGER trg_posts_freshness_before_insert
+BEFORE INSERT ON posts
+FOR EACH ROW
+BEGIN
+  IF NEW.cooked_at > UTC_TIMESTAMP() THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Cooked time cannot be in the future';
+  END IF;
+
+  IF NEW.cooked_at < UTC_TIMESTAMP() - INTERVAL 180 MINUTE THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Food cooked more than 3 hours ago cannot be posted';
+  END IF;
+END
