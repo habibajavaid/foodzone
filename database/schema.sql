@@ -82,3 +82,56 @@ CREATE TABLE otp_codes (
   CONSTRAINT chk_otp_attempts CHECK (attempts BETWEEN 0 AND 5),
   CONSTRAINT chk_otp_used CHECK (used IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE posts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  hall_id INT UNSIGNED NOT NULL,
+  food_type VARCHAR(120) NOT NULL,
+  notes VARCHAR(500) NULL,
+  plates_total SMALLINT UNSIGNED NOT NULL,
+  plates_available SMALLINT UNSIGNED NOT NULL,
+  cooked_at DATETIME NOT NULL,
+  photo VARCHAR(255) NOT NULL,
+  pickup_window TINYINT UNSIGNED NOT NULL,
+  status ENUM('live', 'closed', 'removed') NOT NULL DEFAULT 'live',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_posts_feed (status, expires_at),
+  KEY idx_posts_hall (hall_id, created_at),
+  CONSTRAINT fk_posts_hall FOREIGN KEY (hall_id) REFERENCES halls (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT chk_posts_total CHECK (plates_total BETWEEN 1 AND 500),
+  CONSTRAINT chk_posts_available CHECK (plates_available BETWEEN 0 AND plates_total),
+  CONSTRAINT chk_posts_window CHECK (pickup_window IN (30, 45, 60))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE reservations (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id INT UNSIGNED NOT NULL,
+  receiver_id INT UNSIGNED NOT NULL,
+  plates SMALLINT UNSIGNED NOT NULL,
+  status ENUM('reserved', 'collected', 'expired', 'cancelled') NOT NULL DEFAULT 'reserved',
+  proof_photo VARCHAR(255) NULL,
+  points_awarded TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  collected_at DATETIME NULL,
+  -- One active reservation per receiver, enforced by the database itself.
+  active_receiver_id INT UNSIGNED GENERATED ALWAYS AS (
+    CASE WHEN status = 'reserved' THEN receiver_id ELSE NULL END
+  ) STORED,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_one_active_reservation (active_receiver_id),
+  KEY idx_reservations_post (post_id, status),
+  KEY idx_reservations_receiver (receiver_id, created_at),
+  KEY idx_reservations_expiry (status, expires_at),
+  CONSTRAINT fk_reservations_post FOREIGN KEY (post_id) REFERENCES posts (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_reservations_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT chk_reservations_plates CHECK (plates BETWEEN 1 AND 25),
+  CONSTRAINT chk_reservations_points CHECK (points_awarded IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
