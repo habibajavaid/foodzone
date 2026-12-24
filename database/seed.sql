@@ -62,4 +62,30 @@ VALUES
 
 SET @biryani := (SELECT id FROM posts WHERE food_type = 'Chicken Biryani' AND hall_id = @royal);
 SET @karahi  := (SELECT id FROM posts WHERE food_type = 'Mutton Karahi with Naan' AND hall_id = @royal);
-SET @qorma   := (SELECT id FROM posts WHERE food_type = 'Chicken
+SET @qorma   := (SELECT id FROM posts WHERE food_type = 'Chicken Qorma' AND hall_id = @royal);
+
+
+-- Hina has one active reservation, so the hall dashboard is not empty.
+INSERT INTO reservations
+  (post_id, receiver_id, plates, status, created_at, expires_at)
+VALUES
+  (@karahi, @hina, 4, 'reserved', UTC_TIMESTAMP() - INTERVAL 2 MINUTE,
+   UTC_TIMESTAMP() + INTERVAL 18 MINUTE);
+
+-- A collected reservation on the closed post (points already awarded).
+INSERT INTO reservations
+  (post_id, receiver_id, plates, status, points_awarded, created_at, expires_at, collected_at)
+VALUES
+  (@qorma, @hina, 5, 'collected', 1, UTC_TIMESTAMP() - INTERVAL 90 MINUTE,
+   UTC_TIMESTAMP() - INTERVAL 70 MINUTE, UTC_TIMESTAMP() - INTERVAL 80 MINUTE);
+
+-- One open post flag for the Abuse Review screen.
+INSERT INTO abuse_flags (kind, post_id, flagged_by, reason, status, created_at) VALUES
+  ('post', @biryani, @ayesha, 'The food did not match the photo and tasted cold.', 'open',
+   UTC_TIMESTAMP() - INTERVAL 5 MINUTE);
+
+-- One receiver flag created when Bilal hit 3 strikes.
+INSERT INTO abuse_flags (kind, receiver_id, reason, status, created_at) VALUES
+  ('receiver', @bilal, 'Automatically suspended after 3 missed pickups.', 'open',
+   UTC_TIMESTAMP() - INTERVAL 2 DAY);
+````
