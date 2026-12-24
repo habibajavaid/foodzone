@@ -64,7 +64,6 @@ SET @biryani := (SELECT id FROM posts WHERE food_type = 'Chicken Biryani' AND ha
 SET @karahi  := (SELECT id FROM posts WHERE food_type = 'Mutton Karahi with Naan' AND hall_id = @royal);
 SET @qorma   := (SELECT id FROM posts WHERE food_type = 'Chicken Qorma' AND hall_id = @royal);
 
-
 -- Hina has one active reservation, so the hall dashboard is not empty.
 INSERT INTO reservations
   (post_id, receiver_id, plates, status, created_at, expires_at)
@@ -88,4 +87,3 @@ INSERT INTO abuse_flags (kind, post_id, flagged_by, reason, status, created_at) 
 INSERT INTO abuse_flags (kind, receiver_id, reason, status, created_at) VALUES
   ('receiver', @bilal, 'Automatically suspended after 3 missed pickups.', 'open',
    UTC_TIMESTAMP() - INTERVAL 2 DAY);
-````

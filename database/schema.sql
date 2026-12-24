@@ -1,3 +1,7 @@
+-- FoodZone - MySQL 8.0 (InnoDB) schema
+-- Compatible with MariaDB 10.4 (XAMPP) for local development.
+-- All timestamps are stored in UTC. The app sets its session time_zone to +00:00.
+
 CREATE DATABASE IF NOT EXISTS foodzone
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
@@ -13,8 +17,6 @@ DROP TABLE IF EXISTS otp_codes;
 DROP TABLE IF EXISTS halls;
 DROP TABLE IF EXISTS users;
 SET FOREIGN_KEY_CHECKS = 1;
-
-
 
 -- Receivers and admins share this table. Hall managers live in `halls`.
 CREATE TABLE users (
@@ -47,7 +49,6 @@ CREATE TABLE users (
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-
 CREATE TABLE halls (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(120) NOT NULL,
@@ -66,7 +67,6 @@ CREATE TABLE halls (
   CONSTRAINT chk_halls_lng CHECK (lng BETWEEN -180 AND 180)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-
 CREATE TABLE otp_codes (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   phone VARCHAR(20) NOT NULL,
@@ -82,7 +82,6 @@ CREATE TABLE otp_codes (
   CONSTRAINT chk_otp_attempts CHECK (attempts BETWEEN 0 AND 5),
   CONSTRAINT chk_otp_used CHECK (used IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 
 CREATE TABLE posts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -135,7 +134,6 @@ CREATE TABLE reservations (
   CONSTRAINT chk_reservations_points CHECK (points_awarded IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-
 CREATE TABLE abuse_flags (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   kind ENUM('post', 'receiver') NOT NULL,
@@ -180,5 +178,5 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'Food cooked more than 3 hours ago cannot be posted';
   END IF;
-END
+END//
 DELIMITER ;
