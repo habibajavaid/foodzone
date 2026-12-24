@@ -181,3 +181,4 @@ BEGIN
       SET MESSAGE_TEXT = 'Food cooked more than 3 hours ago cannot be posted';
   END IF;
 END
+DELIMITER ;
