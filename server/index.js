@@ -6,17 +6,17 @@ const cors = require('cors');
 const fileUpload = require('express-fileupload');
 
 const config = require('../config');
-const { ensureUploadDirs, MAX_BYTES, DIRS } = require('./middleware/upload');
+const { MAX_BYTES, sendImage } = require('./middleware/upload');
+const PgStore = require('connect-pg-simple')(session);
+const { pool } = require('./db');
 const { notFound, errorHandler } = require('./middleware/errors');
-const { startExpiryJob } = require('./jobs/expiry');
+const { runExpiry, startExpiryJob } = require('./jobs/expiry');
 
 const authRoutes = require('./routes/auth');
 const receiverRoutes = require('./routes/receiver');
 const hallRoutes = require('./routes/hall');
 const adminRoutes = require('./routes/admin');
 const leaderboardRoutes = require('./routes/leaderboard');
-
-ensureUploadDirs();
 
 const app = express();
 app.disable('x-powered-by');
@@ -55,6 +55,8 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(
   session({
     name: config.session.name,
+    // Logins are kept in the database because Vercel forgets memory.
+    store: new PgStore({ pool, pruneSessionInterval: false }),
     secret: config.session.secret,
     resave: false,
     saveUninitialized: false,
@@ -90,17 +92,28 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
 
-app.use(
-  '/media/posts',
-  express.static(DIRS.posts, {
-    index: false,
-    dotfiles: 'deny',
-    maxAge: '1h',
-    setHeaders(res) {
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-    },
-  }),
-);
+app.get('/media/posts/:name', (req, res, next) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  sendImage(res, 'posts', req.params.name)
+    .then((found) => found || next())
+    .catch(next);
+});
+
+// Vercel has no always-running timer, so expiry runs when the site is used.
+let lastExpiry = 0;
+if (process.env.VERCEL) {
+  app.use('/api', async (req, res, next) => {
+    if (Date.now() - lastExpiry > 15000) {
+      lastExpiry = Date.now();
+      try {
+        await runExpiry();
+      } catch (err) {
+        console.error('[expiry] failed:', err.message);
+      }
+    }
+    next();
+  });
+}
 
 app.use('/api', authRoutes);
 app.use('/api', receiverRoutes);
@@ -109,19 +122,17 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 
 app.use('/api', notFound);
+
+// Serve the website from the same address as the API.
+app.use(express.static(require('path').join(__dirname, '..', 'public'), { extensions: ['html'] }));
 app.use(notFound);
 app.use(errorHandler);
 
-const server = app.listen(config.port, () => {
-  console.log(`FoodZone API running on http://localhost:${config.port}`);
-  if (config.security.dev) {
-    console.log('Dev mode: OTP codes are printed in this console.');
-  }
-  if (config.jobs.enabled) startExpiryJob();
-});
-
-process.on('SIGINT', () => {
-  server.close(() => process.exit(0));
-});
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`FoodZone running on http://localhost:${config.port}`);
+    if (config.jobs.enabled) startExpiryJob();
+  });
+}
 
 module.exports = app;

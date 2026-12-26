@@ -77,7 +77,7 @@ async function runExpiry() {
           const flagInsert = await connectionQuery(
             connection,
             `INSERT INTO abuse_flags (kind, receiver_id, reason, status, created_at)
-             SELECT 'receiver', ?, 'Automatically suspended after 3 missed pickups.',
+             SELECT 'receiver', ?::int, 'Automatically suspended after 3 missed pickups.',
                     'open', UTC_TIMESTAMP()
               FROM DUAL
               WHERE NOT EXISTS (

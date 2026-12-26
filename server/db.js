@@ -1,92 +1,74 @@
 'use strict';
 
-const mysql = require('mysql');
+// PostgreSQL (Neon) layer. Routes keep using "?" placeholders.
+const { Pool, types } = require('pg');
 const config = require('../config');
 
-const pool = mysql.createPool({
-  ...config.db,
-  charset: 'utf8mb4_unicode_ci',
-  timezone: '+00:00',
-  decimalNumbers: true,
-  waitForConnections: true,
-  queueLimit: 0,
-});
+// Times are stored in UTC; counts and decimals come back as numbers.
+types.setTypeParser(1114, (value) => new Date(`${value.replace(' ', 'T')}Z`));
+types.setTypeParser(20, Number);
+types.setTypeParser(1700, Number);
 
-pool.on('connection', (connection) => {
-  connection.query("SET time_zone = '+00:00'");
-});
+const pool = new Pool({ connectionString: config.databaseUrl, max: 3 });
+pool.on('error', (err) => console.error('[db]', err.message));
 
-function query(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    pool.query(sql, params, (err, results) => {
-      if (err) reject(err);
-      else resolve(results);
-    });
-  });
+const TABLES_WITH_ID = /^\s*INSERT\s+INTO\s+(users|halls|otp_codes|posts|reservations|abuse_flags)\b/i;
+
+function translate(sql) {
+  let text = sql
+    .replace(/UTC_TIMESTAMP\(\)/g, 'utc_now()')
+    .replace(/DATE_ADD\(utc_now\(\),\s*INTERVAL (\?|\d+) MINUTE\)/g, '(utc_now() + INTERVAL $1 MINUTE)')
+    .replace(/INTERVAL \? MINUTE/g, "(?::int * interval '1 minute')")
+    .replace(/INTERVAL (\d+) MINUTE/g, "interval '$1 minute'")
+    .replace(/\s+FROM DUAL\b/g, '');
+  let n = 0;
+  text = text.replace(/\?/g, () => `$${++n}`);
+  if (TABLES_WITH_ID.test(text)) text += ' RETURNING id';
+  return text;
 }
 
-function getConnection() {
-  return new Promise((resolve, reject) => {
-    pool.getConnection((err, connection) => {
-      if (err) reject(err);
-      else resolve(connection);
-    });
-  });
+// Gives errors the codes that the rest of the app already checks for.
+function mapError(err) {
+  if (err.code === '23505') err.code = 'ER_DUP_ENTRY';
+  else if (err.code === '40P01' || err.code === '40001') err.code = 'ER_LOCK_DEADLOCK';
+  else if (err.code === '55P03') err.code = 'ER_LOCK_WAIT_TIMEOUT';
+  else if (err.code === 'P0001') {
+    err.code = 'ER_SIGNAL_EXCEPTION';
+    err.sqlMessage = err.message;
+  }
+  return err;
 }
 
-function connectionQuery(connection, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    connection.query(sql, params, (err, results) => {
-      if (err) reject(err);
-      else resolve(results);
-    });
-  });
+async function run(client, sql, params) {
+  try {
+    const result = await client.query(translate(sql), params);
+    if (result.command === 'SELECT') return result.rows;
+    return { affectedRows: result.rowCount, insertId: result.rows[0] && result.rows[0].id };
+  } catch (err) {
+    throw mapError(err);
+  }
 }
 
-function begin(connection) {
-  return new Promise((resolve, reject) => {
-    connection.beginTransaction((err) => (err ? reject(err) : resolve()));
-  });
-}
-
-function commit(connection) {
-  return new Promise((resolve, reject) => {
-    connection.commit((err) => (err ? reject(err) : resolve()));
-  });
-}
-
-function rollback(connection) {
-  return new Promise((resolve) => {
-    connection.rollback(() => resolve());
-  });
-}
+const query = (sql, params = []) => run(pool, sql, params);
+const connectionQuery = (connection, sql, params = []) => run(connection, sql, params);
 
 function isRetryableLockError(err) {
-  return (
-    err &&
-    (err.code === 'ER_LOCK_DEADLOCK' ||
-      err.code === 'ER_LOCK_WAIT_TIMEOUT' ||
-      err.errno === 1213 ||
-      err.errno === 1205)
-  );
+  return Boolean(err) && (err.code === 'ER_LOCK_DEADLOCK' || err.code === 'ER_LOCK_WAIT_TIMEOUT');
 }
 
-/**
- * Runs fn(connection) inside a transaction. Deadlocks/lock timeouts are
- * retried once, per the project rules.
- */
+/** Runs fn(connection) inside a transaction, retrying lock errors. */
 async function withTransaction(fn, { retries = 0 } = {}) {
   let attempt = 0;
 
   for (;;) {
-    const connection = await getConnection();
+    const connection = await pool.connect();
     try {
-      await begin(connection);
+      await connection.query('BEGIN');
       const result = await fn(connection);
-      await commit(connection);
+      await connection.query('COMMIT');
       return result;
     } catch (err) {
-      await rollback(connection);
+      await connection.query('ROLLBACK').catch(() => {});
       if (isRetryableLockError(err) && attempt < retries) {
         attempt += 1;
         continue;
@@ -98,19 +80,4 @@ async function withTransaction(fn, { retries = 0 } = {}) {
   }
 }
 
-function closePool() {
-  return new Promise((resolve) => pool.end(() => resolve()));
-}
-
-module.exports = {
-  pool,
-  query,
-  getConnection,
-  connectionQuery,
-  begin,
-  commit,
-  rollback,
-  withTransaction,
-  isRetryableLockError,
-  closePool,
-};
+module.exports = { pool, query, connectionQuery, withTransaction, isRetryableLockError };

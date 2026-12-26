@@ -1,6 +1,5 @@
 'use strict';
 
-const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const {
@@ -17,7 +16,7 @@ const {
   parsePositiveInt,
 } = require('../helpers');
 const { requireRole } = require('../middleware/auth');
-const { DIRS } = require('../middleware/upload');
+const { sendImage } = require('../middleware/upload');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -312,13 +311,10 @@ router.get(
       throw new HttpError(404, 'Proof photo not found');
     }
 
-    const fullPath = path.join(DIRS.proofs, safeName);
-    if (!fs.existsSync(fullPath)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!(await sendImage(res, 'proofs', safeName))) {
       throw new HttpError(404, 'Proof photo not found');
     }
-
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.sendFile(fullPath);
   }),
 );
 
