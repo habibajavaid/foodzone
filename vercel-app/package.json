@@ -1,0 +1,19 @@
+{
+  "name": "foodzone",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-fileupload": "^1.5.1",
+    "express-session": "^1.18.1",
+    "pg": "^8.13.1",
+    "connect-pg-simple": "^10.0.0"
+  }
+}
