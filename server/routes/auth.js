@@ -57,7 +57,9 @@ router.post(
 
            res.json({
       ok: true,
-      message: 'OTP sent. In development it is printed in the server console.',
+            message: result.demoCode
+        ? `Demo mode: your OTP is ${result.demoCode}.`
+        : 'OTP created. Check the server logs.',
       expires_in_seconds: result.expiresInSeconds,
       demo_code: result.demoCode,
     });
