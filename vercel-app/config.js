@@ -20,7 +20,7 @@ module.exports = {
   security: {
     otpSecret: process.env.OTP_SECRET || secretFrom('otp'),
     // Demo mode: OTP codes are written to the logs. Set SHOW_OTP=false to stop.
-    dev: process.env.SHOW_OTP !== 'false',
+        demoOtp: process.env.DEMO_OTP === 'true',
     secureCookie: hosted,
     trustProxy: hosted,
   },
