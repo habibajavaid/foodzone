@@ -60,12 +60,12 @@ app.use(
     secret: config.session.secret,
     resave: false,
     saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.security.secureCookie,
-      maxAge: config.session.maxAgeMs,
-    },
+   cookie: {
+  httpOnly: true,
+  sameSite: process.env.VERCEL ? 'none' : 'lax',
+  secure: config.security.secureCookie,
+  maxAge: config.session.maxAgeMs,
+},
   }),
 );
 
