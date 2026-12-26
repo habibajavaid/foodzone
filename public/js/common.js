@@ -520,11 +520,12 @@ export function openAuthModal({ initialTab = 'receiver' } = {}) {
     }
     setBusy(sendButton, true, 'Sending...');
     setFormMessage(message, '');
-    try {
+     try {
       const result = await api.sendOtp(number, 'login');
+      const demoText = result.demo_code ? ` Demo OTP: ${result.demo_code}` : '';
       setFormMessage(
         message,
-        `${result.message} Enter the 6 digits below.`,
+        `${result.message}${demoText} Enter the 6 digits below.`,
         'success',
       );
       otp.focus();

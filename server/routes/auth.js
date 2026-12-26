@@ -55,12 +55,11 @@ router.post(
 
     const result = await issueOtp(phone, purpose);
 
-    res.json({
+           res.json({
       ok: true,
-            message: result.demoCode
-        ? `Demo mode: your OTP is ${result.demoCode}.`
-        : 'OTP created. Check the server logs.',
+      message: 'OTP sent. In development it is printed in the server console.',
       expires_in_seconds: result.expiresInSeconds,
+      demo_code: result.demoCode,
     });
   }),
 );

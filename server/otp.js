@@ -54,9 +54,9 @@ async function issueOtp(phone, purpose) {
     console.log(`[OTP] ${purpose} code for ${phone}: ${code} (valid ${OTP_TTL_MINUTES} minutes)`);
   }
 
-    return {
+       return {
     expiresInSeconds: OTP_TTL_MINUTES * 60,
-    demoCode: config.security.demoOtp ? code : null,
+    demoCode: config.security.dev ? code : undefined,
   };
 }
 
