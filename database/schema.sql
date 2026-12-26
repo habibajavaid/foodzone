@@ -1,7 +1,3 @@
--- FoodZone - MySQL 8.0 (InnoDB) schema
--- Compatible with MariaDB 10.4 (XAMPP) for local development.
--- All timestamps are stored in UTC. The app sets its session time_zone to +00:00.
-
 CREATE DATABASE IF NOT EXISTS foodzone
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
@@ -129,7 +125,7 @@ CREATE TABLE reservations (
   CONSTRAINT fk_reservations_post FOREIGN KEY (post_id) REFERENCES posts (id)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reservations_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)
-    ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT chk_reservations_plates CHECK (plates BETWEEN 1 AND 25),
   CONSTRAINT chk_reservations_points CHECK (points_awarded IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -149,9 +145,9 @@ CREATE TABLE abuse_flags (
   KEY idx_flags_receiver (receiver_id, status),
   KEY idx_flags_post (post_id, status),
   CONSTRAINT fk_flags_post FOREIGN KEY (post_id) REFERENCES posts (id)
-    ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_flags_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)
-    ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_flags_flagged_by FOREIGN KEY (flagged_by) REFERENCES users (id)
     ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT chk_flags_target CHECK (
@@ -180,3 +176,4 @@ BEGIN
   END IF;
 END//
 DELIMITER ;
+````
