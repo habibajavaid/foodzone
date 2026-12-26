@@ -9,7 +9,13 @@ types.setTypeParser(1114, (value) => new Date(`${value.replace(' ', 'T')}Z`));
 types.setTypeParser(20, Number);
 types.setTypeParser(1700, Number);
 
-const pool = new Pool({ connectionString: config.databaseUrl, max: 3 });
+const rawUrl = config.databaseUrl || '';
+const databaseUrl = rawUrl.replace('sslmode=require', 'sslmode=verify-full');
+
+const pool = new Pool({
+  connectionString: databaseUrl,
+  max: 3,
+});
 pool.on('error', (err) => console.error('[db]', err.message));
 
 const TABLES_WITH_ID = /^\s*INSERT\s+INTO\s+(users|halls|otp_codes|posts|reservations|abuse_flags)\b/i;
