@@ -137,14 +137,14 @@ router.get(
       rows = await query(
         `SELECT * FROM (
            SELECT ${POST_COLUMNS},
-             ROUND(
+             ROUND((
                6371 * ACOS(
                  LEAST(1.0, GREATEST(-1.0,
                    COS(RADIANS(?)) * COS(RADIANS(h.lat)) *
                    COS(RADIANS(h.lng) - RADIANS(?)) +
                    SIN(RADIANS(?)) * SIN(RADIANS(h.lat))
                  ))
-               ), 1
+               ))::numeric, 1
              ) AS distance_km
            FROM posts p
            JOIN halls h ON h.id = p.hall_id

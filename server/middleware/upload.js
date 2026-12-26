@@ -1,24 +1,12 @@
 'use strict';
 
-const fs = require('fs');
-const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { HttpError } = require('../helpers');
+const { query } = require('../db');
 
-const MAX_BYTES = 5 * 1024 * 1024;
-const UPLOAD_ROOT = path.join(__dirname, '..', '..', 'uploads');
-
-const DIRS = {
-  posts: path.join(UPLOAD_ROOT, 'posts'),
-  proofs: path.join(UPLOAD_ROOT, 'proofs'),
-};
-
-function ensureUploadDirs() {
-  for (const dir of Object.values(DIRS)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
+const MAX_BYTES = 4 * 1024 * 1024;
+const DIRS = { posts: 'posts', proofs: 'proofs' };
 
 function sniffKind(buffer) {
   if (!buffer || buffer.length < 8) return null;
@@ -39,7 +27,7 @@ async function saveImage(file, kind) {
   if (!DIRS[kind]) throw new HttpError(400, 'Unknown upload type');
 
   if (file.truncated || file.size > MAX_BYTES) {
-    throw new HttpError(400, 'Image must be 5 MB or smaller');
+    throw new HttpError(400, 'Image must be 4 MB or smaller');
   }
 
   const originalExt = path.extname(String(file.name || '')).toLowerCase();
@@ -52,7 +40,7 @@ async function saveImage(file, kind) {
     throw new HttpError(400, 'The uploaded image is empty');
   }
   if (buffer.length > MAX_BYTES) {
-    throw new HttpError(400, 'Image must be 5 MB or smaller');
+    throw new HttpError(400, 'Image must be 4 MB or smaller');
   }
 
   const kindByContent = sniffKind(buffer);
@@ -69,10 +57,9 @@ async function saveImage(file, kind) {
   }
 
   const filename = `${crypto.randomUUID()}${extByContent}`;
-  const destination = path.join(DIRS[kind], filename);
-
+  // Vercel cannot keep files on disk, so photos are stored in the database.
   try {
-    await file.mv(destination);
+    await query('INSERT INTO images (name, kind, data) VALUES (?, ?, ?)', [filename, kind, buffer]);
   } catch (err) {
     throw new HttpError(500, 'Could not save the uploaded image');
   }
@@ -83,17 +70,23 @@ async function saveImage(file, kind) {
 async function removeImage(kind, filename) {
   if (!filename || !DIRS[kind]) return;
   try {
-    await fsp.unlink(path.join(DIRS[kind], path.basename(filename)));
+    await query('DELETE FROM images WHERE name = ? AND kind = ?', [filename, kind]);
   } catch (err) {
     // Best-effort cleanup only.
   }
 }
 
+/** Sends a stored photo. Returns false when there is none. */
+async function sendImage(res, kind, name) {
+  const rows = await query('SELECT data FROM images WHERE name = ? AND kind = ? LIMIT 1', [name, kind]);
+  if (!rows.length) return false;
+  res.type(path.extname(name)).send(rows[0].data);
+  return true;
+}
+
 module.exports = {
   MAX_BYTES,
-  UPLOAD_ROOT,
-  DIRS,
-  ensureUploadDirs,
   saveImage,
   removeImage,
+  sendImage,
 };

@@ -18,7 +18,7 @@ function errorHandler(err, req, res, next) {
   const message = String(err && err.message ? err.message : '');
 
   if (err && (err.code === 'LIMIT_FILE_SIZE' || /file size|Too large/i.test(message))) {
-    return res.status(400).json({ error: 'Image must be 5 MB or smaller' });
+    return res.status(400).json({ error: 'Image must be 4 MB or smaller' });
   }
 
   if (err && err.type === 'entity.too.large') {

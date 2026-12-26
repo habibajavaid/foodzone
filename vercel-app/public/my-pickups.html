@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c5b43" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230c5b43'/%3E%3Cpath d='M14 30h36a18 18 0 0 1-36 0Z' fill='%23f6b73c'/%3E%3Ccircle cx='32' cy='22' r='4' fill='%23fdf6e7'/%3E%3C/svg%3E"
+    />
+    <title>My pickups - FoodZone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/main.css" />
+  </head>
+  <body>
+    <div id="site-header"></div>
+    <main class="page" id="app">
+      <div class="state state--loading">
+        <span class="spinner"></span>
+        <p>Loading your pickup history...</p>
+      </div>
+    </main>
+    <div id="site-footer"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <div id="modal-root"></div>
+    <script type="module" src="/js/my-pickups.js"></script>
+  </body>
+</html>
