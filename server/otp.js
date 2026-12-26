@@ -56,7 +56,7 @@ async function issueOtp(phone, purpose) {
 
        return {
     expiresInSeconds: OTP_TTL_MINUTES * 60,
-    demoCode: config.security.dev ? code : undefined,
+        demoCode: config.security.demoOtp ? code : null,
   };
 }
 
