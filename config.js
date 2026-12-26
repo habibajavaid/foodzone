@@ -21,6 +21,7 @@ module.exports = {
     otpSecret: process.env.OTP_SECRET || secretFrom('otp'),
     // Demo mode: OTP codes are written to the logs. Set SHOW_OTP=false to stop.
     dev: process.env.SHOW_OTP !== 'false',
+    demoOtp: process.env.DEMO_OTP === 'true',
     secureCookie: hosted,
     trustProxy: hosted,
   },
@@ -33,4 +34,5 @@ module.exports = {
     expiryIntervalMs: Number(process.env.EXPIRY_INTERVAL_MS || 60_000),
     enabled: process.env.EXPIRY_JOB !== 'off',
   },
+
 };
