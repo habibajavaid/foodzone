@@ -568,6 +568,7 @@ export function openAuthModal({ initialTab = 'receiver' } = {}) {
         phone.value.trim(),
         otp.value.trim(),
         mode === 'receiver' ? firstName.value.trim() : '',
+        mode,
       );
       setFormMessage(message, 'Signed in. Loading your page...', 'success');
       window.setTimeout(() => window.location.reload(), 350);

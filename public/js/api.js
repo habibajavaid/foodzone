@@ -82,10 +82,10 @@ export const api = {
   sendOtp: (phone, purpose = 'login') =>
     request('/api/otp/send', { method: 'POST', body: { phone, purpose } }),
 
-  loginPhone: (phone, otp, firstName) =>
+  loginPhone: (phone, otp, firstName, as) =>
     request('/api/login', {
       method: 'POST',
-      body: { phone, otp, first_name: firstName || undefined },
+      body: { phone, otp, first_name: firstName || undefined, as },
     }),
 
   loginAdmin: (username, password) =>
