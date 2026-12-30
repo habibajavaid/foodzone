@@ -70,7 +70,7 @@ async function saveImage(file, kind) {
 async function removeImage(kind, filename) {
   if (!filename || !DIRS[kind]) return;
   try {
-    await query('DELETE FROM images WHERE name = ? AND kind = ?', [filename, kind]);
+    await query('UPDATE images SET is_deleted = 1 WHERE name = ? AND kind = ?', [filename, kind]);
   } catch (err) {
     // Best-effort cleanup only.
   }
@@ -78,7 +78,7 @@ async function removeImage(kind, filename) {
 
 /** Sends a stored photo. Returns false when there is none. */
 async function sendImage(res, kind, name) {
-  const rows = await query('SELECT data FROM images WHERE name = ? AND kind = ? LIMIT 1', [name, kind]);
+  const rows = await query('SELECT data FROM images WHERE name = ? AND kind = ? AND is_deleted = 0 LIMIT 1', [name, kind]);
   if (!rows.length) return false;
   res.type(path.extname(name)).send(rows[0].data);
   return true;
