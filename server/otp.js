@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { query } = require('./db');
+const { query, connectionQuery, withTransaction } = require('./db');
 const { HttpError, hashOtp, hashesMatch } = require('./helpers');
 
 const OTP_TTL_MINUTES = 5;
@@ -37,18 +37,23 @@ async function issueOtp(phone, purpose) {
   const code = generateCode();
   const codeHash = hashOtp(phone, code);
 
-  await query(
-    `UPDATE otp_codes SET used = 1
-      WHERE phone = ? AND purpose = ? AND used = 0`,
-    [phone, purpose],
-  );
+  // Both writes succeed together, or neither does.
+  await withTransaction(async (connection) => {
+    await connectionQuery(
+      connection,
+      `UPDATE otp_codes SET used = 1
+        WHERE phone = ? AND purpose = ? AND used = 0`,
+      [phone, purpose],
+    );
 
-  await query(
-    `INSERT INTO otp_codes (phone, purpose, code_hash, attempts, used, created_at, expires_at)
-     VALUES (?, ?, ?, 0, 0, UTC_TIMESTAMP(),
-             DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${OTP_TTL_MINUTES} MINUTE))`,
-    [phone, purpose, codeHash],
-  );
+    await connectionQuery(
+      connection,
+      `INSERT INTO otp_codes (phone, purpose, code_hash, attempts, used, created_at, expires_at)
+       VALUES (?, ?, ?, 0, 0, UTC_TIMESTAMP(),
+               DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${OTP_TTL_MINUTES} MINUTE))`,
+      [phone, purpose, codeHash],
+    );
+  });
 
   if (config.security.dev) {
     console.log(`[OTP] ${purpose} code for ${phone}: ${code} (valid ${OTP_TTL_MINUTES} minutes)`);
