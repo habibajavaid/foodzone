@@ -58,6 +58,7 @@ CREATE TABLE posts (
   status VARCHAR(10) NOT NULL DEFAULT 'live' CHECK (status IN ('live', 'closed', 'removed')),
   created_at TIMESTAMP NOT NULL DEFAULT utc_now(),
   expires_at TIMESTAMP NOT NULL,
+  is_deleted SMALLINT NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
   CHECK (plates_available BETWEEN 0 AND plates_total)
 );
 
@@ -68,7 +69,6 @@ CREATE TABLE reservations (
   plates SMALLINT NOT NULL CHECK (plates BETWEEN 1 AND 25),
   status VARCHAR(10) NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved', 'collected', 'expired', 'cancelled')),
   proof_photo VARCHAR(255),
-  points_awarded SMALLINT NOT NULL DEFAULT 0 CHECK (points_awarded IN (0, 1)),
   created_at TIMESTAMP NOT NULL DEFAULT utc_now(),
   expires_at TIMESTAMP NOT NULL,
   collected_at TIMESTAMP
@@ -92,13 +92,15 @@ CREATE TABLE abuse_flags (
 CREATE TABLE images (
   name VARCHAR(64) PRIMARY KEY,
   kind VARCHAR(10) NOT NULL,
-  data BYTEA NOT NULL
+  data BYTEA NOT NULL,
+  is_deleted SMALLINT NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1))
 );
 
 CREATE TABLE session (
   sid VARCHAR NOT NULL PRIMARY KEY,
   sess JSON NOT NULL,
-  expire TIMESTAMP(6) NOT NULL
+  expire TIMESTAMP(6) NOT NULL,
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
 -- 3-hour freshness rule.
@@ -141,8 +143,8 @@ INSERT INTO posts (hall_id, food_type, notes, plates_total, plates_available, co
 INSERT INTO reservations (post_id, receiver_id, plates, status, created_at, expires_at) VALUES
   ((SELECT id FROM posts WHERE food_type = 'Mutton Karahi with Naan'), (SELECT id FROM users WHERE phone = '03005556677'), 4, 'reserved', utc_now(), utc_now() + interval '20 minute');
 
-INSERT INTO reservations (post_id, receiver_id, plates, status, points_awarded, created_at, expires_at, collected_at) VALUES
-  ((SELECT id FROM posts WHERE food_type = 'Chicken Qorma'), (SELECT id FROM users WHERE phone = '03005556677'), 5, 'collected', 1, utc_now() - interval '90 minute', utc_now() - interval '70 minute', utc_now() - interval '80 minute');
+INSERT INTO reservations (post_id, receiver_id, plates, status, created_at, expires_at, collected_at) VALUES
+  ((SELECT id FROM posts WHERE food_type = 'Chicken Qorma'), (SELECT id FROM users WHERE phone = '03005556677'), 5, 'collected', utc_now() - interval '90 minute', utc_now() - interval '70 minute', utc_now() - interval '80 minute');
 
 INSERT INTO abuse_flags (kind, post_id, flagged_by, reason) VALUES
   ('post', (SELECT id FROM posts WHERE food_type = 'Chicken Biryani'), (SELECT id FROM users WHERE phone = '03009876543'), 'The food did not match the photo and tasted cold.');
