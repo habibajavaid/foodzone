@@ -270,7 +270,7 @@ router.post(
 
         await connectionQuery(
           connection,
-          "UPDATE posts SET status = 'removed' WHERE id = ? AND status IN ('live', 'closed')",
+          "UPDATE posts SET status = 'removed', is_deleted = 1 WHERE id = ? AND status IN ('live', 'closed')",
           [postId],
         );
 

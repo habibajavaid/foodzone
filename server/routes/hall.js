@@ -75,7 +75,7 @@ const POST_STATS_SELECT = `
   COALESCE(SUM(CASE WHEN r.status = 'collected' THEN r.plates ELSE 0 END), 0) AS collected_plates,
   COALESCE(SUM(CASE WHEN r.status = 'expired' THEN r.plates ELSE 0 END), 0) AS expired_plates,
   COALESCE(SUM(CASE WHEN r.status = 'cancelled' THEN r.plates ELSE 0 END), 0) AS cancelled_plates,
-  COALESCE(SUM(CASE WHEN r.points_awarded = 1 THEN r.plates ELSE 0 END), 0) AS points_earned
+  COALESCE(SUM(CASE WHEN r.status = 'collected' THEN r.plates ELSE 0 END), 0) AS points_earned
 `;
 
 async function getHall(hallId) {
@@ -337,7 +337,7 @@ async function loadHallPost(hallId, postId) {
 
 async function loadPostReservations(hallId, postId) {
   const rows = await query(
-    `SELECT r.id, r.post_id, r.plates, r.status, r.points_awarded, r.created_at,
+    `SELECT r.id, r.post_id, r.plates, r.status, r.created_at,
             r.expires_at, r.collected_at, u.first_name AS receiver_first_name,
             p.food_type AS post_food_type
        FROM reservations r
@@ -439,7 +439,7 @@ router.post(
         const updated = await connectionQuery(
           connection,
           `UPDATE reservations
-              SET status = 'collected', collected_at = UTC_TIMESTAMP(), points_awarded = 1
+              SET status = 'collected', collected_at = UTC_TIMESTAMP()
             WHERE id = ? AND status = 'reserved' AND expires_at > UTC_TIMESTAMP()`,
           [reservationId],
         );

@@ -60,7 +60,7 @@ function mapReservation(row, { includePhone }) {
     post_id: row.post_id,
     plates: Number(row.plates),
     status: row.status,
-    points_awarded: Boolean(row.points_awarded),
+    points_awarded: row.status === 'collected',
     created_at: iso(row.created_at),
     expires_at: iso(row.expires_at),
     collected_at: row.collected_at ? iso(row.collected_at) : null,
@@ -84,7 +84,7 @@ function mapReservation(row, { includePhone }) {
 
 async function loadActiveReservation(receiverId) {
   const rows = await query(
-    `SELECT r.id, r.post_id, r.plates, r.status, r.points_awarded, r.created_at,
+    `SELECT r.id, r.post_id, r.plates, r.status, r.created_at,
             r.expires_at, r.collected_at,
             p.food_type, p.photo, p.status AS post_status, p.expires_at AS post_expires_at,
             h.id AS hall_id, h.name AS hall_name, h.address AS hall_address,
@@ -126,7 +126,7 @@ router.get(
     const useLocation = lat !== null && lng !== null;
 
     const baseWhere = `
-      p.status = 'live'
+      p.is_deleted = 0 AND p.status = 'live'
       AND p.expires_at > UTC_TIMESTAMP()
       AND p.plates_available > 0
       AND h.status = 'approved'
@@ -183,7 +183,7 @@ router.get(
          FROM posts p
          JOIN halls h ON h.id = p.hall_id
         WHERE p.id = ?
-          AND p.status = 'live'
+          AND p.is_deleted = 0 AND p.status = 'live'
           AND p.expires_at > UTC_TIMESTAMP()
           AND h.status = 'approved'
         LIMIT 1`,
@@ -359,7 +359,7 @@ router.post(
             connection,
             `UPDATE reservations
                 SET status = 'collected', collected_at = UTC_TIMESTAMP(),
-                    points_awarded = 1, proof_photo = ?
+                    proof_photo = ?
               WHERE id = ? AND receiver_id = ? AND status = 'reserved'
                 AND expires_at > UTC_TIMESTAMP()`,
             [proofFilename, reservationId, receiverId],
@@ -489,7 +489,7 @@ router.get(
     if (!userRows.length) throw new HttpError(401, 'Please sign in again');
 
     const rows = await query(
-      `SELECT r.id, r.plates, r.status, r.points_awarded, r.created_at, r.expires_at,
+      `SELECT r.id, r.plates, r.status, r.created_at, r.expires_at,
               r.collected_at, p.id AS post_id, p.food_type, p.photo,
               p.status AS post_status, p.expires_at AS post_expires_at,
               h.id AS hall_id, h.name AS hall_name, h.address AS hall_address,
@@ -515,7 +515,7 @@ router.get(
         id: row.id,
         plates: Number(row.plates),
         status: row.status,
-        points_awarded: Boolean(row.points_awarded),
+        points_awarded: row.status === 'collected',
         created_at: iso(row.created_at),
         expires_at: iso(row.expires_at),
         collected_at: row.collected_at ? iso(row.collected_at) : null,

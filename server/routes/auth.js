@@ -117,6 +117,13 @@ router.post(
       [phone],
     );
 
+    if (req.body.as === 'hall' && !hallRows.length) {
+      throw new HttpError(404, 'No wedding hall uses this number. Register your hall first.');
+    }
+    if (req.body.as === 'receiver' && hallRows.length) {
+      throw new HttpError(409, 'This is a wedding hall number. Choose the Wedding hall tab.');
+    }
+
     let newFirstName = null;
     if (!hallRows.length && !existingUserRows.length) {
       newFirstName = String(req.body.first_name || req.body.firstName || '')
