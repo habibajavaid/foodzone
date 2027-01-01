@@ -136,3 +136,8 @@ export function mediaUrl(path) {
   if (/^https?:\/\//i.test(path)) return path;
   return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
 }
+aiQuery: (text, lat, lng) =>
+  request('/api/ai/query', {
+    method: 'POST',
+    body: { text, lat, lng },
+  }),
