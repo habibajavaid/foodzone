@@ -1,120 +1,126 @@
 'use strict';
 
-const express = require('express');
-const { query } = require('../db');
-const { HttpError, asyncHandler, iso, publicPhotoPath } = require('../helpers');
-const { parseIntent } = require('../ai');
-
-const router = express.Router();
+const AI_KEY = process.env.AI_API_KEY || '';
 
 /**
- * POST /api/ai/query
- * Body: { text, lat?, lng? }
- * Returns best matching live post (rules-based) after AI intent parsing.
+ * Parse natural language into intent:
+ * { food_hints: string[], plates: number|null, nearby: boolean }
  */
-router.post(
-  '/query',
-  asyncHandler(async (req, res) => {
-    const text = String(req.body.text || '').trim();
-    if (!text) throw new HttpError(400, 'Please type or speak a request');
+async function parseIntent(text) {
+  if (!AI_KEY) {
+    return fallbackParse(text);
+  }
 
-    const intent = await parseIntent(text);
+  const prompt = `Extract JSON only (no markdown) from this user request for a food rescue app.
+User: "${text}"
+Return:
+{"food_hints": string[], "plates": number|null, "nearby": boolean}
+Rules:
+- food_hints: up to 3 short keywords/categories from the request (e.g. "rice", "biryani", "sweet", "karahi", "pulao", "zarda", "samosa"). If user says "rice", return ["rice"]; if "qareeb wali biryani", return ["biryani"].
+- plates: number 1-25 or null
+- nearby: true if near/nearby/qareeb/close, else false`;
 
-    const hasLat = req.body.lat !== undefined && req.body.lat !== null && req.body.lat !== '';
-    const hasLng = req.body.lng !== undefined && req.body.lng !== null && req.body.lng !== '';
-    const useLocation = intent.nearby && hasLat && hasLng;
-
-    const lat = useLocation ? Number(req.body.lat) : null;
-    const lng = useLocation ? Number(req.body.lng) : null;
-
-    const params = [];
-    let where = `
-      p.status = 'live'
-      AND p.expires_at > NOW()
-      AND p.plates_available > 0
-      AND h.status = 'approved'
-    `;
-
-    if (intent.food_type) {
-      params.push(`%${intent.food_type}%`);
-      where += ` AND LOWER(p.food_type) LIKE LOWER($${params.length})`;
-    }
-
-    if (intent.plates) {
-      params.push(intent.plates);
-      where += ` AND p.plates_available >= $${params.length}`;
-    }
-
-    let rows;
-    if (useLocation) {
-      params.push(lat, lng, lat);
-      rows = await query(
-        `SELECT p.id, p.food_type, p.plates_available, p.expires_at, p.photo,
-                h.id AS hall_id, h.name AS hall_name, h.address AS hall_address,
-                h.lat AS hall_lat, h.lng AS hall_lng,
-                ROUND(
-                  6371 * ACOS(
-                    LEAST(1.0, GREATEST(-1.0,
-                      COS(RADIANS($${params.length - 2})) * COS(RADIANS(h.lat)) *
-                      COS(RADIANS(h.lng) - RADIANS($${params.length - 1})) +
-                      SIN(RADIANS($${params.length - 2})) * SIN(RADIANS(h.lat))
-                    ))
-                  )::numeric, 1
-                ) AS distance_km
-           FROM posts p
-           JOIN halls h ON h.id = p.hall_id
-          WHERE ${where}
-          ORDER BY distance_km ASC, p.expires_at ASC
-          LIMIT 1`,
-        params
-      );
-    } else {
-      rows = await query(
-        `SELECT p.id, p.food_type, p.plates_available, p.expires_at, p.photo,
-                h.id AS hall_id, h.name AS hall_name, h.address AS hall_address,
-                h.lat AS hall_lat, h.lng AS hall_lng,
-                NULL AS distance_km
-           FROM posts p
-           JOIN halls h ON h.id = p.hall_id
-          WHERE ${where}
-          ORDER BY p.expires_at ASC
-          LIMIT 1`,
-        params
-      );
-    }
-
-    if (!rows.length) {
-      return res.json({
-        intent,
-        post: null,
-        reply: 'No matching live food found right now. Try a different food or nearby area.',
-      });
-    }
-
-    const r = rows[0];
-    const plates = intent.plates || Math.min(4, Number(r.plates_available));
-
-    const post = {
-      id: r.id,
-      food_type: r.food_type,
-      plates_available: Number(r.plates_available),
-      expires_at: iso(r.expires_at),
-      photo: publicPhotoPath(r.photo),
-      hall: {
-        id: r.hall_id,
-        name: r.hall_name,
-        address: r.hall_address,
-        lat: Number(r.hall_lat),
-        lng: Number(r.hall_lng),
-      },
-      distance_km: r.distance_km === null ? null : Number(r.distance_km),
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${AI_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+        }),
+      }
+    );
+    const data = await res.json();
+    const raw =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    return {
+      food_hints: Array.isArray(parsed.food_hints)
+        ? parsed.food_hints.filter(Boolean).slice(0, 3)
+        : [],
+      plates: Number(parsed.plates) || null,
+      nearby: Boolean(parsed.nearby),
     };
+  } catch (err) {
+    console.error('[ai] parseIntent failed:', err.message);
+    return fallbackParse(text);
+  }
+}
 
-    const distText = post.distance_km !== null ? `${post.distance_km} km away, ` : '';
-    const reply = `${post.hall.name} — ${post.food_type} (${post.plates_available} plates left, ${distText}expires ${new Date(post.expires_at).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}). Reserve ${plates} plate${plates === 1 ? '' : 's'}?`;
+function fallbackParse(text) {
+  const t = String(text || '').toLowerCase();
+  const platesMatch = t.match(/(\d{1,2})\s*plate/);
+  const hintMap = {
+    rice: ['rice', 'biryani', 'pulao', 'zarda'],
+    biryani: ['biryani'],
+    karahi: ['karahi'],
+    pulao: ['pulao'],
+    sweet: ['zarda', 'dessert', 'samosa'],
+    dessert: ['zarda', 'dessert', 'samosa'],
+    samosa: ['samosa'],
+    naan: ['naan'],
+    qorma: ['qorma'],
+  };
+  let hints = [];
+  for (const key of Object.keys(hintMap)) {
+    if (t.includes(key)) {
+      hints = hintMap[key];
+      break;
+    }
+  }
+  const nearby = /(near|nearby|qareeb|close|paas)/.test(t);
+  return {
+    food_hints: hints,
+    plates: platesMatch ? Number(platesMatch[1]) : null,
+    nearby,
+  };
+}
 
-    res.json({ intent, post, suggested_plates: plates, reply });
-  })
-);
+/**
+ * Detect food name from an image buffer using Gemini Vision.
+ * Returns a short food name string or null.
+ */
+async function detectFoodName(imageBuffer) {
+  if (!AI_KEY || !imageBuffer) return null;
 
-module.exports = router;
+  const base64 = Buffer.from(imageBuffer).toString('base64');
+  const prompt = `Look at this food photo and return ONLY the food name as plain text, short (2-4 words), e.g. "Chicken Biryani", "Mutton Karahi", "Zarda Rice", "Chicken Pulao", "Samosa". Do not add explanation.`;
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${AI_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: 'image/jpeg',
+                    data: base64,
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      }
+    );
+    const data = await res.json();
+    const raw =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    const clean = raw.replace(/```/g, '').replace(/^["']|["']$/g, '').trim();
+    if (!clean) return null;
+    return clean.slice(0, 80);
+  } catch (err) {
+    console.error('[ai] detectFoodName failed:', err.message);
+    return null;
+  }
+}
+
+module.exports = { parseIntent, detectFoodName };
