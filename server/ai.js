@@ -7,18 +7,16 @@ const AI_KEY = process.env.AI_API_KEY || '';
  * { food_type: 'biryani'|null, plates: number|null, nearby: boolean }
  */
 async function parseIntent(text) {
-  if (!AI_KEY) {
-    // Fallback rule-based parse (no AI)
-    return fallbackParse(text);
-  }
+  if (!AI_KEY) return fallbackParse(text);
 
   const prompt = `Extract JSON only (no markdown) from this user request for a food rescue app.
 User: "${text}"
-Return: {"food_type": string|null, "plates": number|null, "nearby": boolean}
+Return:
+{"food_hints": string[], "plates": number|null, "nearby": boolean}
 Rules:
-- food_type: e.g. biryani, karahi, pulao, dessert, zarda, naan, or null if not mentioned
-- plates: number 1-25, or null
-- nearby: true if user says near/nearby/qareeb/close, else false`;
+- food_hints: up to 3 short keywords/categories from the request (e.g. "rice", "biryani", "sweet", "karahi", "pulao", "zarda", "samosa"). If user says "rice", return ["rice"]; if "qareeb wali biryani", return ["biryani"].
+- plates: number 1-25 or null
+- nearby: true if near/nearby/qareeb/close, else false`;
 
   try {
     const res = await fetch(
@@ -37,7 +35,9 @@ Rules:
     const clean = raw.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(clean);
     return {
-      food_type: parsed.food_type || null,
+      food_hints: Array.isArray(parsed.food_hints)
+        ? parsed.food_hints.filter(Boolean).slice(0, 3)
+        : [],
       plates: Number(parsed.plates) || null,
       nearby: Boolean(parsed.nearby),
     };
@@ -50,11 +50,27 @@ Rules:
 function fallbackParse(text) {
   const t = String(text || '').toLowerCase();
   const platesMatch = t.match(/(\d{1,2})\s*plate/);
-  const foods = ['biryani', 'karahi', 'pulao', 'zarda', 'dessert', 'samosa', 'naan', 'qorma'];
-  const food = foods.find((f) => t.includes(f)) || null;
+  const hintMap = {
+    rice: ['rice', 'biryani', 'pulao', 'zarda'],
+    biryani: ['biryani'],
+    karahi: ['karahi'],
+    pulao: ['pulao'],
+    sweet: ['zarda', 'dessert', 'samosa'],
+    dessert: ['zarda', 'dessert', 'samosa'],
+    samosa: ['samosa'],
+    naan: ['naan'],
+    qorma: ['qorma'],
+  };
+  let hints = [];
+  for (const key of Object.keys(hintMap)) {
+    if (t.includes(key)) {
+      hints = hintMap[key];
+      break;
+    }
+  }
   const nearby = /(near|nearby|qareeb|close|paas)/.test(t);
   return {
-    food_type: food,
+    food_hints: hints,
     plates: platesMatch ? Number(platesMatch[1]) : null,
     nearby,
   };
