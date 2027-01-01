@@ -94,6 +94,13 @@ export const api = {
   getPosts: ({ lat, lng } = {}) => request(`/api/posts${qs({ lat, lng })}`),
   getPost: (id) => request(`/api/posts/${id}`),
 
+  // AI Assistant
+  aiQuery: (text, lat, lng) =>
+    request('/api/ai/query', {
+      method: 'POST',
+      body: { text, lat, lng },
+    }),
+
   reserve: (postId, plates) =>
     request('/api/reservations', { method: 'POST', body: { post_id: postId, plates } }),
   getActiveReservation: () => request('/api/reservations/active'),
@@ -136,8 +143,3 @@ export function mediaUrl(path) {
   if (/^https?:\/\//i.test(path)) return path;
   return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
 }
-aiQuery: (text, lat, lng) =>
-  request('/api/ai/query', {
-    method: 'POST',
-    body: { text, lat, lng },
-  });
