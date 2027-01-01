@@ -124,3 +124,5 @@ async function detectFoodName(imageBuffer) {
 }
 
 module.exports = { parseIntent, detectFoodName };
+
+const { parseIntent, detectFoodName } = require('../ai');
