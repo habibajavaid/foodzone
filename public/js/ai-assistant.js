@@ -6,7 +6,9 @@ export function initAiAssistant() {
   if (!root) return;
 
   root.innerHTML = `
-    <div class="ai-box">
+    <button type="button" class="ai-fab" id="ai-open" aria-label="Open AI Assistant">AI</button>
+
+    <div class="ai-box hidden" id="ai-box">
       <div class="ai-head">
         <strong>FoodZone AI Assistant</strong>
         <button type="button" class="btn btn--ghost btn--small" id="ai-close">×</button>
@@ -20,10 +22,24 @@ export function initAiAssistant() {
     </div>
   `;
 
+  const fab = $('#ai-open', root);
+  const box = $('#ai-box', root);
+  const closeBtn = $('#ai-close', root);
   const log = $('#ai-log', root);
   const input = $('#ai-input', root);
   const send = $('#ai-send', root);
   const mic = $('#ai-mic', root);
+
+  fab.addEventListener('click', () => {
+    box.classList.remove('hidden');
+    fab.classList.add('hidden');
+    input.focus();
+  });
+
+  closeBtn.addEventListener('click', () => {
+    box.classList.add('hidden');
+    fab.classList.remove('hidden');
+  });
 
   function addLine(html) {
     const div = document.createElement('div');
@@ -69,7 +85,9 @@ export function initAiAssistant() {
               <span class="badge badge--green">${p.plates_available} plates</span>
               <span class="timer" data-countdown data-expires="${p.expires_at}">…</span>
             </div>
-            <button class="btn btn--primary btn--small" type="button" data-ai-reserve="${p.id}" data-plates="${res.suggested_plates}">Reserve ${res.suggested_plates} plates</button>
+            <button class="btn btn--primary btn--small" type="button" data-ai-reserve="${p.id}" data-plates="${res.suggested_plates}">
+              Reserve ${res.suggested_plates} plates
+            </button>
           </div>
         `;
         log.appendChild(card);
@@ -79,7 +97,7 @@ export function initAiAssistant() {
           const btn = e.currentTarget;
           btn.disabled = true;
           try {
-            const r = await api.reserve(Number(btn.dataset.aiReserve), Number(btn.dataset.plates));
+            await api.reserve(Number(btn.dataset.aiReserve), Number(btn.dataset.plates));
             addLine(`<p class="ai-bot">Reservation confirmed! Pickup from ${escapeHtml(p.hall.name)} within 20 minutes.</p>`);
             window.setTimeout(() => window.location.reload(), 1200);
           } catch (err) {
@@ -107,7 +125,6 @@ export function initAiAssistant() {
     }
   });
 
-  // Voice using Web Speech API (free, browser)
   mic.addEventListener('click', () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -117,12 +134,17 @@ export function initAiAssistant() {
     const rec = new SpeechRecognition();
     rec.lang = 'en-PK';
     rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
     rec.onresult = (ev) => {
       const text = ev.results[0][0].transcript;
       input.value = text;
       sendQuery(text);
     };
-    rec.onerror = () => addLine('<p class="ai-error">Voice recognition failed. Try typing.</p>');
+    rec.onerror = (e) => {
+      const msg = e.error ? `Voice error (${e.error}). ` : '';
+      addLine(`<p class="ai-error">${escapeHtml(msg)}Try typing.</p>`);
+    };
     rec.start();
   });
 }
