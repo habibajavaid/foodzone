@@ -4,6 +4,7 @@ const express = require('express');
 const session = require('express-session');
 const cors = require('cors');
 const fileUpload = require('express-fileupload');
+const aiRoutes = require('./routes/ai');
 
 const config = require('../config');
 const { MAX_BYTES, sendImage } = require('./middleware/upload');
@@ -122,6 +123,8 @@ if (process.env.VERCEL) {
     next();
   });
 }
+
+app.use('/api/ai', aiRoutes);
 
 app.use('/api', authRoutes);
 app.use('/api', receiverRoutes);
