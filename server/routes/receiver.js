@@ -123,6 +123,18 @@ router.get(
       }
     }
 
+    const posts = await findLivePosts(lat, lng);
+
+    res.json({
+      posts,
+      server_now: new Date().toISOString(),
+      radius_km: lat !== null && lng !== null ? 3 : null,
+    });
+  }),
+);
+
+// Shared by the food feed and the AI assistant, so both follow the same rules.
+async function findLivePosts(lat, lng) {
     const useLocation = lat !== null && lng !== null;
 
     const baseWhere = `
@@ -164,13 +176,8 @@ router.get(
       );
     }
 
-    res.json({
-      posts: rows.map(mapPost),
-      server_now: new Date().toISOString(),
-      radius_km: useLocation ? 3 : null,
-    });
-  }),
-);
+    return rows.map(mapPost);
+}
 
 router.get(
   '/posts/:id',
@@ -589,3 +596,4 @@ router.post(
 );
 
 module.exports = router;
+module.exports.findLivePosts = findLivePosts;

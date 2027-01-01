@@ -51,6 +51,22 @@
         </aside>
       </section>
 
+      <section class="panel assistant" aria-labelledby="assistant-title">
+        <p class="eyebrow">FoodZone Assistant</p>
+        <h2 id="assistant-title">Tell us what you need</h2>
+        <form class="assistant-form" id="assistant-form">
+          <label class="sr-only" for="assistant-input">Your food request</label>
+          <input class="input" id="assistant-input" maxlength="200" autocomplete="off" placeholder="Mujhe 4 plate qareeb wali biryani chahiye" />
+          <button class="btn btn--soft hidden" type="button" id="assistant-mic">Speak</button>
+          <button class="btn btn--primary" type="submit" id="assistant-ask">Ask</button>
+        </form>
+        <div class="assistant-answer hidden" id="assistant-answer" aria-live="polite">
+          <p id="assistant-reply"></p>
+          <button class="btn btn--primary btn--small hidden" type="button" id="assistant-confirm">Confirm reservation</button>
+        </div>
+        <p class="hint">Your words may be processed by an AI or browser speech service. Do not include personal details.</p>
+      </section>
+
       <section class="panel feed-panel" aria-labelledby="feed-title">
         <div class="panel-head">
           <div>
@@ -74,16 +90,6 @@
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
     <div id="modal-root"></div>
     <script type="module" src="/js/feed.js"></script>
-    <div id="ai-assistant-root"></div>
-<script type="module">
-  import { initAiAssistant } from '/js/ai-assistant.js';
-  initAiAssistant();
-</script>
-
-<div id="ai-assistant-root"></div>
-<script type="module">
-  import { initAiAssistant } from '/js/ai-assistant.js';
-  initAiAssistant();
-</script>
+    <script type="module" src="/js/ai-assistant.js"></script>
   </body>
 </html>

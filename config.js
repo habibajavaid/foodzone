@@ -26,6 +26,12 @@ module.exports = {
     trustProxy: hosted,
   },
 
+  // AI assistant. Without a key the website still works with a simple reader.
+  ai: {
+    apiKey: process.env.AI_API_KEY || '',
+    model: process.env.AI_MODEL || 'gemini-3.5-flash-lite',
+  },
+
   client: {
     origin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',
   },
