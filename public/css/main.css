@@ -2063,3 +2063,23 @@ button {
   padding: 8px;
   border-top: 1px solid #dce7e1;
 }
+
+
+
+.ai-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #0c5b43;
+  color: #fff;
+  font-weight: 800;
+  border: none;
+  box-shadow: 0 10px 30px rgba(10, 68, 51, 0.35);
+  cursor: pointer;
+}
+
+.ai-fab.hidden { display: none !important; }
