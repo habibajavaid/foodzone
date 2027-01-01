@@ -140,4 +140,4 @@ aiQuery: (text, lat, lng) =>
   request('/api/ai/query', {
     method: 'POST',
     body: { text, lat, lng },
-  }),
+  });
