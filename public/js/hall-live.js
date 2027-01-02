@@ -40,6 +40,11 @@ function postRow(post) {
           <span class="mini-stat">${stats.reserved_plates || 0} reserved</span>
           <span class="mini-stat">${stats.collected_plates || 0} collected</span>
           <span class="mini-stat">${stats.expired_plates || 0} missed</span>
+          ${
+            post.hall_photo
+              ? `<a class="mini-stat" href="${escapeHtml(mediaUrl(post.hall_photo))}" target="_blank" rel="noopener">View hall photo</a>`
+              : ''
+          }
         </div>
       </div>
       <div class="post-row__actions">
