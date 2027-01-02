@@ -17,11 +17,11 @@ import {
   startAllCountdowns,
 } from './common.js';
 import { makeHot } from './hot-food.js';
- 
+ 
 const app = $('#app');
 const params = new URLSearchParams(window.location.search);
 const postId = Number(params.get('id'));
- 
+ 
 let user = null;
 let post = null;
 let activeReservation = null;
@@ -29,11 +29,11 @@ let serverNow = null;
 let plates = 1;
 // Set when the person comes from the assistant, e.g. ?id=4&plates=3
 const wantedPlates = Number(params.get('plates')) || 0;
- 
+ 
 function maxPlates() {
   return Math.min(25, Number(post?.plates_available || 0));
 }
- 
+ 
 function setPlates(next) {
   const max = maxPlates();
   plates = Math.max(1, Math.min(max, Number(next) || 1));
@@ -45,7 +45,7 @@ function setPlates(next) {
     chip.classList.toggle('is-active', Number(chip.dataset.plate) === plates);
   });
 }
- 
+ 
 function renderPost() {
   const image = mediaUrl(post.photo);
   const distance =
@@ -54,10 +54,10 @@ function renderPost() {
       : `${Number(post.distance_km).toFixed(1)} km away`;
   const max = maxPlates();
   const canReserve = max > 0;
- 
+ 
   app.innerHTML = `
     <p class="mb-0"><a href="/index.html">&larr; Back to the food feed</a></p>
- 
+ 
     <div class="detail-grid mt-24">
       <div class="detail-media">
         <img src="${escapeHtml(image)}" alt="${escapeHtml(post.food_type)}" decoding="async" />
@@ -70,22 +70,31 @@ function renderPost() {
             <p>${escapeHtml(post.hall.name)} &middot; ${escapeHtml(post.hall.address)}</p>
           </div>
         </div>
- 
+ 
+        ${
+          post.hall_photo
+            ? `<figure class="hall-photo">
+                 <img src="${escapeHtml(mediaUrl(post.hall_photo))}" alt="Inside ${escapeHtml(post.hall.name)}" />
+                 <figcaption>Inside the hall</figcaption>
+               </figure>`
+            : ''
+        }
+
         <div class="meta-list">
           <div class="meta"><span>Plates available</span><strong>${post.plates_available}</strong></div>
           <div class="meta"><span>Pickup window</span><strong>${post.pickup_window} minutes</strong></div>
           <div class="meta"><span>Cooked</span><strong>${escapeHtml(formatDateTime(post.cooked_at))}</strong></div>
           <div class="meta"><span>Must collect by</span><strong>${escapeHtml(formatDateTime(post.expires_at))}</strong></div>
         </div>
- 
+ 
         <p class="timer" data-countdown data-expires="${escapeHtml(post.expires_at)}">Calculating...</p>
- 
+ 
         <p class="muted">${escapeHtml(post.notes || 'No extra notes from the hall.')}</p>
- 
+ 
         <a class="btn btn--ghost btn--small" href="${escapeHtml(hallMapsUrl(post.hall.lat, post.hall.lng))}" target="_blank" rel="noreferrer">
           Open hall location in Maps
         </a>
- 
+ 
         <div class="stack mt-24">
           ${
             !user
@@ -95,7 +104,7 @@ function renderPost() {
                  </div>`
               : ''
           }
- 
+ 
           ${
             user && user.role !== 'receiver'
               ? `<div class="notice notice--warn">
@@ -103,7 +112,7 @@ function renderPost() {
                  </div>`
               : ''
           }
- 
+ 
           ${
             user?.role === 'receiver' && user.suspended
               ? `<div class="notice notice--error">
@@ -111,7 +120,7 @@ function renderPost() {
                  </div>`
               : ''
           }
- 
+ 
           ${
             activeReservation
               ? `<div class="notice notice--warn">
@@ -149,20 +158,20 @@ function renderPost() {
                 : `<div class="notice notice--error">No plates are left on this post. <a href="/index.html">Browse other food</a>.</div>`
           }
         </div>
- 
+ 
         <p class="hint">Pickup is free. The hall phone number appears after you reserve.</p>
         <p class="hint">${escapeHtml(distance)}</p>
       </div>
     </div>
   `;
- 
+ 
   makeHot($('.detail-media'));
- 
+ 
   startAllCountdowns(app, serverNow, () => {
     showToast('This pickup window has closed.', 'error');
     window.setTimeout(() => window.location.reload(), 900);
   });
- 
+ 
   if (!activeReservation && canReserve) {
     setPlates(Math.min(wantedPlates || 4, max));
     $('#plate-minus').addEventListener('click', () => setPlates(plates - 1));
@@ -172,11 +181,11 @@ function renderPost() {
     });
     $('#reserve-button').addEventListener('click', reserve);
   }
- 
+ 
   const signIn = $('#sign-in-to-reserve');
   if (signIn) signIn.addEventListener('click', () => openAuthModal({ initialTab: 'receiver' }));
 }
- 
+ 
 async function reserve() {
   if (!user) {
     openAuthModal({ initialTab: 'receiver' });
@@ -190,7 +199,7 @@ async function reserve() {
     showToast('Your account is suspended. Contact an admin.', 'error');
     return;
   }
- 
+ 
   const button = $('#reserve-button');
   setBusy(button, true, 'Reserving...');
   try {
@@ -218,7 +227,7 @@ async function reserve() {
     }
   }
 }
- 
+ 
 async function load() {
   if (!postId || Number.isNaN(postId)) {
     renderState(app, {
@@ -228,7 +237,7 @@ async function load() {
     });
     return;
   }
- 
+ 
   renderLoading(app, 'Loading this food post...');
   try {
     const [postData, activeData] = await Promise.all([
@@ -258,7 +267,7 @@ async function load() {
     if (retry) retry.addEventListener('click', load);
   }
 }
- 
+ 
 (async () => {
   user = await initPage({ active: 'feed' });
   load();
