@@ -70,6 +70,14 @@
               <input class="input" id="photo" name="photo" type="file" accept="image/jpeg,image/png" required />
               <p class="hint">JPG or PNG, up to 4 MB. The file is checked by its real content, not its name.</p>
               <img id="photo-preview" class="upload-preview hidden" alt="Selected food preview" />
+              <p class="hint" id="ai-name-status" role="status">AI will suggest the food name. The photo may be sent to an AI service.</p>
+            </div>
+
+            <div class="field">
+              <label for="hall-photo">Hall interior photo (optional)</label>
+              <input class="input" id="hall-photo" name="hall_photo" type="file" accept="image/jpeg,image/png" />
+              <p class="hint">Receivers see this before they reserve. Please avoid photos with people's faces.</p>
+              <img id="hall-photo-preview" class="upload-preview hidden" alt="Selected hall preview" />
             </div>
 
             <label class="checkbox">
