@@ -239,7 +239,6 @@ async function load({ silent = false, force = false } = {}) {
     loading = false;
   }
 }
-
 (async () => {
   const user = await initPage({ active: 'hall-live', role: 'hall' });
   if (!user) return;
