@@ -13,6 +13,7 @@ import {
   statusLabel,
   statusTone,
 } from './common.js';
+import { makeHot } from './hot-food.js';
 
 const app = $('#app');
 let loading = false;
@@ -25,7 +26,9 @@ function postRow(post) {
   const stats = post.stats || {};
   return `
     <article class="post-row">
-      <img src="${escapeHtml(image)}" alt="${escapeHtml(post.food_type)}" decoding="async" />
+      <div class="post-row__media"${post.status === 'live' ? ' data-hot' : ''}>
+        <img src="${escapeHtml(image)}" alt="${escapeHtml(post.food_type)}" decoding="async" />
+      </div>
       <div>
         <div class="row-between">
           <h3>${escapeHtml(post.food_type)}</h3>
@@ -155,6 +158,7 @@ function render(data) {
   `;
 
   startAllCountdowns(app, serverNow, () => load({ force: true }));
+  app.querySelectorAll('[data-hot]').forEach(makeHot);
 
   document.querySelectorAll('[data-handover]').forEach((button) => {
     button.addEventListener('click', () => handover(button));
