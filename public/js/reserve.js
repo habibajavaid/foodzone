@@ -16,6 +16,7 @@ import {
   showToast,
   startAllCountdowns,
 } from './common.js';
+import { makeHot } from './hot-food.js';
  
 const app = $('#app');
 const params = new URLSearchParams(window.location.search);
@@ -45,21 +46,6 @@ function setPlates(next) {
   });
 }
  
-// The 3D scene leans a little towards the mouse or finger.
-function tiltStage(stage) {
-  stage.addEventListener('pointermove', (event) => {
-    const box = stage.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width - 0.5;
-    const y = (event.clientY - box.top) / box.height - 0.5;
-    stage.style.setProperty('--rx', `${(-y * 8).toFixed(1)}deg`);
-    stage.style.setProperty('--ry', `${(x * 8).toFixed(1)}deg`);
-  });
-  stage.addEventListener('pointerleave', () => {
-    stage.style.setProperty('--rx', '0deg');
-    stage.style.setProperty('--ry', '0deg');
-  });
-}
-
 function renderPost() {
   const image = mediaUrl(post.photo);
   const distance =
@@ -73,20 +59,8 @@ function renderPost() {
     <p class="mb-0"><a href="/index.html">&larr; Back to the food feed</a></p>
  
     <div class="detail-grid mt-24">
-      <div class="detail-media food-stage">
-        <div class="stage-scene">
-          ${
-            post.hall_photo
-              ? `<img class="stage-hall" src="${escapeHtml(mediaUrl(post.hall_photo))}" alt="Inside ${escapeHtml(post.hall.name)}" />`
-              : ''
-          }
-          <div class="stage-dish">
-            <div class="stage-rim">
-              <img class="stage-food" src="${escapeHtml(image)}" alt="${escapeHtml(post.food_type)}" />
-            </div>
-          </div>
-          <i class="stage-steam"></i><i class="stage-steam"></i><i class="stage-steam"></i>
-        </div>
+      <div class="detail-media">
+        <img src="${escapeHtml(image)}" alt="${escapeHtml(post.food_type)}" decoding="async" />
       </div>
       <div class="detail-body">
         <div class="detail-head">
@@ -97,6 +71,14 @@ function renderPost() {
           </div>
         </div>
  
+        ${
+          post.hall_photo
+            ? `<figure class="hall-photo">
+                 <img src="${escapeHtml(mediaUrl(post.hall_photo))}" alt="Inside ${escapeHtml(post.hall.name)}" />
+                 <figcaption>Inside the hall</figcaption>
+               </figure>`
+            : ''
+        }
 
         <div class="meta-list">
           <div class="meta"><span>Plates available</span><strong>${post.plates_available}</strong></div>
@@ -183,7 +165,7 @@ function renderPost() {
     </div>
   `;
  
-  tiltStage($('.food-stage'));
+  makeHot($('.detail-media'));
  
   startAllCountdowns(app, serverNow, () => {
     showToast('This pickup window has closed.', 'error');
