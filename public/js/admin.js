@@ -13,6 +13,7 @@ import {
 const app = $('#app');
 let pendingHalls = [];
 let suspendedReceivers = [];
+let livePosts = [];
 let actionBusy = false;
 
 function pendingHallRow(hall) {
@@ -42,6 +43,20 @@ function suspendedRow(receiver) {
       </div>
       <div class="list-side">
         <button class="btn btn--soft btn--small" type="button" data-reactivate="${receiver.id}" data-name="${escapeHtml(receiver.first_name)}">Reactivate</button>
+      </div>
+    </div>
+  `;
+}
+
+function livePostRow(post) {
+  return `
+    <div class="list-row">
+      <div class="list-main">
+        <h3>${escapeHtml(post.food_type)}</h3>
+        <p>${escapeHtml(post.hall.name)} &middot; ${Number(post.plates_available)} plates left</p>
+      </div>
+      <div class="list-side">
+        <button class="btn btn--danger btn--small" type="button" data-remove="${post.id}">Remove</button>
       </div>
     </div>
   `;
@@ -113,11 +128,31 @@ function render() {
       </section>
     </div>
 
+    <section class="panel mt-24">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Food posts</p>
+          <h2>Live posts</h2>
+        </div>
+        <span class="badge badge--green">${livePosts.length} live</span>
+      </div>
+      <div class="panel-body">
+        ${
+          livePosts.length
+            ? `<div class="list">${livePosts.map(livePostRow).join('')}</div>`
+            : '<p>No live food posts.</p>'
+        }
+      </div>
+    </section>
+
     <div class="notice notice--info mt-24">
       Phone numbers are masked in the admin API. Reactivating a receiver resets their strikes to zero and closes open receiver flags.
     </div>
   `;
 
+  document.querySelectorAll('[data-remove]').forEach((button) => {
+    button.addEventListener('click', () => removePost(Number(button.dataset.remove), button));
+  });
   document.querySelectorAll('[data-approve]').forEach((button) => {
     button.addEventListener('click', () => decideHall(Number(button.dataset.approve), 'approve', button));
   });
@@ -129,6 +164,24 @@ function render() {
       reactivate(Number(button.dataset.reactivate), button.dataset.name, button),
     );
   });
+}
+
+async function removePost(id, button) {
+  if (actionBusy) return;
+  if (!window.confirm('Remove this food post? Waiting reservations will be cancelled.')) return;
+
+  actionBusy = true;
+  button.disabled = true;
+  button.textContent = 'Removing...';
+  try {
+    await api.removePost(id);
+    showToast('Food post removed.', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    actionBusy = false;
+    await load({ silent: true });
+  }
 }
 
 async function decideHall(id, decision, button) {
@@ -190,10 +243,12 @@ async function load({ silent = false } = {}) {
     renderLoading(app, 'Loading the admin console...');
   }
   try {
-    const [pending, suspended] = await Promise.all([
+    const [pending, suspended, feed] = await Promise.all([
       api.getPendingHalls(),
       api.getSuspended(),
+      api.getPosts(),
     ]);
+    livePosts = feed.posts || [];
     pendingHalls = pending.halls || [];
     suspendedReceivers = suspended.receivers || [];
     render();

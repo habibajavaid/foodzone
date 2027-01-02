@@ -49,6 +49,7 @@ function postRow(post) {
       </div>
       <div class="post-row__actions">
         <a class="btn btn--ghost btn--small" href="/hall-report.html?id=${post.id}">Report</a>
+        <button class="btn btn--danger btn--small" type="button" data-remove="${post.id}">Remove</button>
       </div>
     </article>
   `;
@@ -77,7 +78,8 @@ function render(data) {
     .reduce((sum, post) => sum + Number(post.plates_available), 0);
   const reservedPlates = reservations.reduce((sum, row) => sum + Number(row.plates), 0);
   const collected = posts.reduce((sum, post) => sum + Number(post.stats.collected_plates || 0), 0);
-  const sortedPosts = [...posts].sort((a, b) => {
+  // Removed posts are hidden from the list but still counted in the totals.
+  const sortedPosts = posts.filter((post) => post.status !== 'removed').sort((a, b) => {
     if (a.status === 'live' && b.status !== 'live') return -1;
     if (b.status === 'live' && a.status !== 'live') return 1;
     return new Date(b.created_at) - new Date(a.created_at);
@@ -165,6 +167,10 @@ function render(data) {
   startAllCountdowns(app, serverNow, () => load({ force: true }));
   app.querySelectorAll('[data-hot]').forEach(makeHot);
 
+  app.querySelectorAll('[data-remove]').forEach((button) => {
+    button.addEventListener('click', () => removePost(button));
+  });
+
   document.querySelectorAll('[data-handover]').forEach((button) => {
     button.addEventListener('click', () => handover(button));
   });
@@ -197,6 +203,24 @@ async function handover(button) {
     }
   } finally {
     actionBusy = false;
+  }
+}
+
+async function removePost(button) {
+  if (actionBusy) return;
+  if (!window.confirm('Remove this food post? Waiting reservations will be cancelled.')) return;
+
+  actionBusy = true;
+  button.disabled = true;
+  button.textContent = 'Removing...';
+  try {
+    await api.removeHallPost(Number(button.dataset.remove));
+    showToast('Food post removed.', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    actionBusy = false;
+    await load({ force: true });
   }
 }
 

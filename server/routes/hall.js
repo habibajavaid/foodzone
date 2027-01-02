@@ -418,6 +418,43 @@ router.get(
 // ---------------------------------------------------------------------------
 // Mark a reservation as handed over. Idempotent: points are awarded once.
 // ---------------------------------------------------------------------------
+// A hall removes its own post. Nothing is deleted: the row is only marked (is_deleted = 1).
+router.post(
+  '/hall/posts/:id/remove',
+  hallOnly,
+  asyncHandler(async (req, res) => {
+    const postId = parsePositiveInt(req.params.id);
+    if (!postId) throw new HttpError(404, 'Post not found');
+
+    await withTransaction(
+      async (connection) => {
+        const rows = await connectionQuery(
+          connection,
+          'SELECT id FROM posts WHERE id = ? AND hall_id = ? FOR UPDATE',
+          [postId, req.session.hallId],
+        );
+        // Another hall's post looks absent.
+        if (!rows.length) throw new HttpError(404, 'Post not found');
+
+        await connectionQuery(
+          connection,
+          "UPDATE posts SET status = 'removed', is_deleted = 1 WHERE id = ?",
+          [postId],
+        );
+        // Waiting receivers are cancelled, without a strike.
+        await connectionQuery(
+          connection,
+          "UPDATE reservations SET status = 'cancelled' WHERE post_id = ? AND status = 'reserved'",
+          [postId],
+        );
+      },
+      { retries: 1 },
+    );
+
+    res.json({ ok: true });
+  }),
+);
+
 router.post(
   '/hall/reservations/:id/handover',
   hallOnly,

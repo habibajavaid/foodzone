@@ -114,6 +114,7 @@ export const api = {
   createHallPost: (formData) =>
     request('/api/hall/posts', { method: 'POST', body: formData }),
   getHallPosts: () => request('/api/hall/posts'),
+  removeHallPost: (id) => request(`/api/hall/posts/${id}/remove`, { method: 'POST' }),
   getHallPost: (id) => request(`/api/hall/posts/${id}`),
   getHallReport: (id) => request(`/api/hall/posts/${id}/report`),
   handover: (reservationId) =>
