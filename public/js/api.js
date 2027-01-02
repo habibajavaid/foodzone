@@ -110,6 +110,7 @@ export const api = {
   registerHall: (payload) =>
     request('/api/halls/register', { method: 'POST', body: payload }),
   getHallMe: () => request('/api/hall/me'),
+  detectFood: (formData) => request('/api/ai/food-name', { method: 'POST', body: formData }),
   createHallPost: (formData) =>
     request('/api/hall/posts', { method: 'POST', body: formData }),
   getHallPosts: () => request('/api/hall/posts'),
