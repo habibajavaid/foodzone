@@ -40,6 +40,7 @@ function mapPost(row) {
     expires_at: iso(row.expires_at),
     pickup_window: Number(row.pickup_window),
     photo: publicPhotoPath(row.photo),
+    hall_photo: row.hall_photo ? publicPhotoPath(row.hall_photo) : null,
     status: row.status,
     created_at: iso(row.created_at),
     stats: {
@@ -70,6 +71,7 @@ function mapHallReservation(row) {
 const POST_STATS_SELECT = `
   p.id, p.food_type, p.notes, p.plates_total, p.plates_available,
   p.cooked_at, p.expires_at, p.pickup_window, p.photo, p.status, p.created_at,
+  to_jsonb(p) ->> 'hall_photo' AS hall_photo,
   COALESCE(SUM(CASE WHEN r.status = 'reserved' THEN 1 ELSE 0 END), 0) AS reserved_count,
   COALESCE(SUM(CASE WHEN r.status = 'reserved' THEN r.plates ELSE 0 END), 0) AS reserved_plates,
   COALESCE(SUM(CASE WHEN r.status = 'collected' THEN r.plates ELSE 0 END), 0) AS collected_plates,
@@ -258,6 +260,21 @@ router.post(
         ],
       );
 
+      // The hall photo is optional: a problem with it must not stop the food post.
+      let warning = null;
+      const hallPhoto = req.files && req.files.hall_photo;
+      if (hallPhoto) {
+        let hallFilename = null;
+        try {
+          hallFilename = await saveImage(hallPhoto, 'posts');
+          await query('UPDATE posts SET hall_photo = ? WHERE id = ?', [hallFilename, result.insertId]);
+        } catch (err) {
+          console.error('[hall photo]', err.message);
+          await removeImage('posts', hallFilename);
+          warning = 'Food is posted, but the hall photo could not be saved.';
+        }
+      }
+
       const rows = await query(
         `SELECT ${POST_STATS_SELECT}
            FROM posts p
@@ -267,7 +284,7 @@ router.post(
         [result.insertId],
       );
 
-      res.status(201).json({ post: mapPost(rows[0]) });
+      res.status(201).json({ post: mapPost(rows[0]), warning });
     } catch (err) {
       await removeImage('posts', photoFilename);
       throw err;
