@@ -1,4 +1,4 @@
-import { api, escapeHtml, mediaUrl, openAuthModal, platesLabel, setBusy, showToast } from './common.js';
+import { api, escapeHtml, mediaUrl, openAuthModal, platesLabel, showToast } from './common.js';
 
 const root = document.createElement('div');
 root.innerHTML = `
@@ -103,36 +103,53 @@ function addCard(post, plates) {
       <span>${escapeHtml(post.hall.name)}</span>
       <span>${escapeHtml(post.hall.address)}${distance}</span>
       <span>${escapeHtml(platesLabel(post.plates_available))} left &middot; <b data-ai-expires="${escapeHtml(post.expires_at)}"></b></span>
-      <button class="btn btn--primary btn--small" type="button">Reserve ${escapeHtml(platesLabel(plates))}</button>
+      <button class="btn btn--primary btn--small" type="button">Reserve</button>
     </div>
   `;
   const button = card.querySelector('button');
-  button.addEventListener('click', () => reserve(post, plates, button));
+  button.addEventListener('click', () => openPost(post, plates, button));
   log.appendChild(card);
 }
 
-// Same reservation API as the rest of the site, so all rules still apply.
-async function reserve(post, plates, button) {
-  setBusy(button, true, 'Reserving...');
-  try {
-    const me = await api.me().catch(() => null);
-    if (!me?.user) {
-      openAuthModal({ initialTab: 'receiver' });
-      return;
-    }
-    if (me.user.role !== 'receiver') {
-      showToast('Only receiver accounts can reserve plates.', 'error');
-      return;
-    }
-    await api.reserve(post.id, plates);
-    showToast('Reserved. Please collect within 20 minutes.', 'success');
-    window.location.href = '/pickup.html';
-  } catch (error) {
-    showToast(error.message, 'error');
-  } finally {
-    setBusy(button, false);
+// Nothing is reserved here. The post page asks for plates and "Confirm Reserve".
+const CONTINUE_KEY = 'foodzone:continue';
+const postUrl = (id, plates) => `/reserve.html?id=${Number(id)}&plates=${Number(plates)}`;
+
+async function openPost(post, plates, button) {
+  button.disabled = true;
+  const me = await api.me().catch((error) => (error.status === 401 ? { user: null } : null));
+  button.disabled = false;
+  if (!me) {
+    showToast('Could not check your sign-in. Please try again.', 'error');
+    return;
   }
+  if (!me.user) {
+    // Remember the choice, so it continues after signing in.
+    sessionStorage.setItem(CONTINUE_KEY, JSON.stringify({ id: post.id, plates, at: Date.now() }));
+    openAuthModal({ initialTab: 'receiver' });
+    return;
+  }
+  if (me.user.role !== 'receiver') {
+    showToast('Only receiver accounts can reserve plates.', 'error');
+    return;
+  }
+  window.location.href = postUrl(post.id, plates);
 }
+
+async function continueAfterSignIn() {
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(CONTINUE_KEY) || 'null');
+  } catch {
+    saved = null;
+  }
+  if (!saved) return;
+  const me = await api.me().catch(() => null);
+  if (me?.user?.role !== 'receiver') return;
+  sessionStorage.removeItem(CONTINUE_KEY);
+  if (Date.now() - saved.at < 3 * 60 * 1000) window.location.href = postUrl(saved.id, saved.plates);
+}
+continueAfterSignIn();
 
 let busy = false;
 async function ask(text, byVoice = false) {
@@ -200,3 +217,5 @@ if (Recognition) {
     }
   });
 }
+
+if (!Recognition) addMessage('Voice is not available in this browser. Please type your request.', 'bot');
