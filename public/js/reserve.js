@@ -59,6 +59,23 @@ function tiltStage(stage) {
     stage.style.setProperty('--ry', '0deg');
   });
 }
+ 
+// Shown only to the hall that made the post, and to the admin. The server checks this again.
+async function removePost(button) {
+  if (!window.confirm('Remove this food post? Waiting reservations will be cancelled.')) return;
+  setBusy(button, true, 'Removing...');
+  try {
+    if (user.role === 'admin') await api.removePost(post.id);
+    else await api.removeHallPost(post.id);
+    showToast('Food post removed.', 'success');
+    window.setTimeout(() => {
+      window.location.href = user.role === 'admin' ? '/admin.html' : '/hall-live.html';
+    }, 900);
+  } catch (error) {
+    showToast(error.message, 'error');
+    setBusy(button, false);
+  }
+}
  
 function renderPost() {
   const image = mediaUrl(post.photo);
@@ -97,6 +114,12 @@ function renderPost() {
           </div>
         </div>
  
+ 
+        ${
+          user && (user.role === 'admin' || (user.role === 'hall' && user.id === post.hall.id))
+            ? `<p><button class="btn btn--danger btn--small" type="button" id="remove-post">Remove this post</button></p>`
+            : ''
+        }
  
         <div class="meta-list">
           <div class="meta"><span>Plates available</span><strong>${post.plates_available}</strong></div>
@@ -184,6 +207,8 @@ function renderPost() {
   `;
  
   tiltStage($('.food-stage'));
+  const removeButton = $('#remove-post');
+  if (removeButton) removeButton.addEventListener('click', () => removePost(removeButton));
  
   startAllCountdowns(app, serverNow, () => {
     showToast('This pickup window has closed.', 'error');
