@@ -26,7 +26,8 @@ const POST_COLUMNS = `
   p.id, p.hall_id, p.food_type, p.notes, p.plates_total, p.plates_available,
   p.cooked_at, p.expires_at, p.pickup_window, p.photo, p.status,
   h.name AS hall_name, h.address AS hall_address, h.lat AS hall_lat,
-  h.lng AS hall_lng
+  h.lng AS hall_lng,
+  to_jsonb(p) ->> 'hall_photo' AS hall_photo
 `;
 
 function mapPost(row) {
@@ -40,6 +41,7 @@ function mapPost(row) {
     expires_at: iso(row.expires_at),
     pickup_window: Number(row.pickup_window),
     photo: publicPhotoPath(row.photo),
+    hall_photo: row.hall_photo ? publicPhotoPath(row.hall_photo) : null,
     status: row.status,
     hall: {
       id: row.hall_id,
